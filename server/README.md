@@ -16,8 +16,8 @@ Der **geheime Stripe-Schlüssel** liegt nur auf dem Server – nie in der App, n
 ## Schritt 1 – Stripe (Testmodus)
 1. dashboard.stripe.com → oben **Testmodus** einschalten.
 2. **Produktkatalog → Produkt hinzufügen**: „PharmaVoice Pro"
-   - Preis 1: 2,99 € · wiederkehrend · monatlich → Preis-ID `price_…` notieren
-   - Preis 2: 19,99 € · wiederkehrend · jährlich → Preis-ID notieren
+   - Preis 1: 1,99 € · wiederkehrend · monatlich → Preis-ID `price_…` notieren
+   - Preis 2: 9,99 € · wiederkehrend · jährlich → Preis-ID notieren
 3. **Einstellungen → Billing → Kundenportal**: aktivieren (Kündigen erlauben).
 4. **Einstellungen → Öffentliche Details**: AGB-URL eintragen
    `https://leofernandesgaspar92-commits.github.io/pharmavoice/agb.html`

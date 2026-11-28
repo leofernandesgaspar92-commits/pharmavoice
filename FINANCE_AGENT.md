@@ -56,7 +56,7 @@ Vorschlag Pro:
 - 📊 **Detaillierte Statistik** (Schwachstellen nach Kategorie, Verlauf)
 - ⚡ **Unbegrenzte Energie** (falls Energie bleibt – sonst weglassen, nicht künstlich verknappen)
 
-Preisvorschlag (zu testen): **2,99 €/Monat · 19,99 €/Jahr · 39,99 € einmalig**.
+Preisvorschlag (zu testen): **1,99 €/Monat · 9,99 €/Jahr**.
 
 ---
 
