@@ -6829,8 +6829,8 @@ const PaymentService = (() => {
 // ══ PRO (Stripe im Web, Google Play Billing in der App – geplant) ══
 // Solange PRO_API leer ist, ist alles frei und kein Kauf sichtbar (sicher auslieferbar).
 // Einrichtung: siehe server/README.md
-const PRO_API = '';             // z. B. 'https://pharmavoice-pro.onrender.com'
-const PRO_PUBLIC_KEY = null;    // {kty,crv,x,y} aus `node server/keygen.js`
+const PRO_API = 'https://pharmavoice-pro.onrender.com';             // z. B. 'https://pharmavoice-pro.onrender.com'
+const PRO_PUBLIC_KEY = {"kty":"EC","crv":"P-256","x":"xS4xYbkjyn9jULwIrJi-OpDfoGY-Ds0Bl-g2d_9mXbQ","y":"y79o9ao8V2_zFrNxLjIIVSFsX01bCZ9u9dgGQNOXLjk"};    // {kty,crv,x,y} aus `node server/keygen.js`
 const PRO_PRICES = { monthly: '2,99 €', yearly: '19,99 €' };
 const ProSystem = (() => {
   const LS = 'pv_pro_license', LS_CHECK = 'pv_pro_checked';
