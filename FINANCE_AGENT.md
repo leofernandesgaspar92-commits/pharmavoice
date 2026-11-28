@@ -106,9 +106,12 @@ Preisvorschlag (zu testen): **2,99 €/Monat · 19,99 €/Jahr · 39,99 € einm
 |---|---|---|---|---|---|
 | 2026-11 | ~10 | ? | 0 | 0 € | 0 |
 
-## 8. Offene Entscheidungen (Gründer)
+## 8. Entscheidungen & Stand
 
-- Gewerbe angemeldet / anmelden?
-- Stripe-Konto vorhanden?
-- Server-Anbieter für den Lizenz-Server (Render, Cloudflare)?
-- Pro-Funktionen und Preise bestätigen.
+- ✅ Bezahlweg: Stripe in der Web-Version + B2B, Google Play Billing in der Android-App (später)
+- ✅ Gewerbe vorhanden (Handelsgewerbe, GISA 40028903) · ✅ Stripe-Konto vorhanden
+- ⚖️ Prüfen: deckt das Handelsgewerbe den Verkauf digitaler Abos ab? (WKO, ggf. „Dienstleistungen in der automatischen Datenverarbeitung")
+- ⚖️ Impressum: vollständige Geschäftsanschrift für Online-Verkäufe nötig
+- ✅ Pro-Umfang v1: Prüfungsmodus + Detail-Statistik (Kern bleibt gratis)
+- ✅ Technik gebaut: Lizenz-Server (`server/`), Pro-System in der App, AGB-Entwurf (`agb.html`) – noch **inaktiv**
+- ⏭️ Nächster Schritt: Einrichtung laut `server/README.md` im Stripe-Testmodus
