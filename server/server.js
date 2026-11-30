@@ -134,7 +134,8 @@ const routes = {
     return { url: p.url };
   },
 
-  async 'GET /health'() { return { ok: true }; },
+  // stripe_key: nur ob ein echter Schlüssel hinterlegt ist (nie der Wert selbst)
+  async 'GET /health'() { return { ok: true, stripe_key: /^(sk|rk)_(live|test)_/.test(ENV.STRIPE_SECRET_KEY || '') }; },
 };
 
 function corsHeaders(origin) {
