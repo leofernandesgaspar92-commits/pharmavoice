@@ -10,7 +10,13 @@
     "cap:copy": "cap copy",
     "test": "echo \"E2E-Tests laufen via Playwright gegen www/index.html\" && exit 0"
   },
-  "keywords": ["pharma", "lernen", "aussprache", "capacitor", "pwa"],
+  "keywords": [
+    "pharma",
+    "lernen",
+    "aussprache",
+    "capacitor",
+    "pwa"
+  ],
   "author": "Leo Fernandes Gaspar",
   "license": "UNLICENSED",
   "private": true,
@@ -19,6 +25,7 @@
     "@capacitor-community/text-to-speech": "^8.0.2",
     "@capacitor/android": "^8.3.1",
     "@capacitor/cli": "^8.3.1",
-    "@capacitor/core": "^8.3.1"
+    "@capacitor/core": "^8.3.1",
+    "@capacitor/local-notifications": "^8.3.1"
   }
 }

@@ -87,10 +87,12 @@ In Android Studio:
 Google lehnt einen Upload mit bereits verwendetem `versionCode` ab. Vor dem Build in
 `android/app/build.gradle` anpassen:
 ```
-versionCode 4
-versionName "1.3"
+versionCode 5
+versionName "1.4"
 ```
-*(versionCode 1 = v1.0, 2 = v1.1-Entwurf, 3 = v1.2 (live) → neuer Build = versionCode 4 / "1.3".)*
+*(versionCode 1 = v1.0, 2 = v1.1-Entwurf, 3 = v1.2, 4 = v1.3 (live) → neuer Build = versionCode 5 / "1.4".)*
+
+> **Neu in v1.4:** tägliche Lern-Erinnerung als echte Android-Benachrichtigung (`@capacitor/local-notifications`). Deshalb vor dem Build unbedingt `npm install` und `npx cap sync android` ausführen. Beim ersten Einschalten der Erinnerung fragt Android nach der Erlaubnis für Benachrichtigungen.
 Danach wie gewohnt `npx cap sync` → in Android Studio das signierte `.aab` bauen
 (**denselben Keystore** `upload-keystore.jks`, Alias `upload`) → in der Play Console unter
 **Produktion → Neuen Release erstellen** hochladen.
