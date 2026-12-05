@@ -4188,10 +4188,39 @@ const ReminderSystem = (() => {
     const tm = document.getElementById('remTime');
     const cfg = { enabled: cb ? cb.checked : false, time: (tm && tm.value) || '18:00' };
     try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch {}
-    if (typeof toast === 'function') toast(cfg.enabled
+    const msg = cfg.enabled
       ? L(`Erinnerung aktiv um ${cfg.time} Uhr.`, `Reminder set for ${cfg.time}.`, `Lembrete às ${cfg.time}.`)
-      : L('Erinnerung aus.', 'Reminder off.', 'Lembrete desligado.'));
+      : L('Erinnerung aus.', 'Reminder off.', 'Lembrete desligado.');
+    schedule(cfg).then(ok => {
+      const extra = cfg.enabled && isNative() && !ok ? ' ' + L('Benachrichtigungen sind in den Handy-Einstellungen blockiert.', 'Notifications are blocked in your phone settings.', 'As notificações estão bloqueadas nas definições.') : '';
+      try { CharacterSystem.showBubble(msg + extra, 3500); } catch (e) {}
+    });
   }
+  // Android-App: echte tägliche Benachrichtigung, auch wenn die App geschlossen ist.
+  // Web-Version: weiterhin nur der Hinweis beim Öffnen (maybeShow).
+  const NOTIF_ID = 4201;
+  function isNative() { try { return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); } catch (e) { return false; } }
+  function plugin() { try { return isNative() && Capacitor.Plugins && Capacitor.Plugins.LocalNotifications; } catch (e) { return null; } }
+  async function schedule(cfg) {
+    const ln = plugin(); if (!ln) return false;
+    try {
+      await ln.cancel({ notifications: [{ id: NOTIF_ID }] });
+      if (!cfg.enabled) return true;
+      let perm = await ln.checkPermissions();
+      if (perm.display !== 'granted') perm = await ln.requestPermissions();
+      if (perm.display !== 'granted') return false;
+      const [h, m] = (cfg.time || '18:00').split(':').map(Number);
+      await ln.schedule({ notifications: [{
+        id: NOTIF_ID,
+        title: 'PharmaVoice',
+        body: L('Zeit für deine tägliche Runde – halte deine Serie! 🔥', 'Time for your daily round – keep your streak! 🔥', 'Hora da tua ronda diária – mantém a sequência! 🔥'),
+        schedule: { on: { hour: h || 0, minute: m || 0 }, allowWhileIdle: true },
+      }] });
+      return true;
+    } catch (e) { return false; }
+  }
+  // Beim Start neu planen (z. B. nach Sprachwechsel neuer Text)
+  function resync() { const cfg = get(); if (cfg.enabled) schedule(cfg); }
   function dismiss() { const el2 = document.getElementById('reminderBanner'); if (el2) el2.hidden = true; }
   function maybeShow() {
     const cfg = get();
@@ -4205,7 +4234,7 @@ const ReminderSystem = (() => {
     const bar = document.getElementById('reminderBanner');
     if (bar) bar.hidden = false;
   }
-  return { get, render, save, dismiss, maybeShow };
+  return { get, render, save, dismiss, maybeShow, resync };
 })();
 
 function openAudioSettings() {
@@ -10445,7 +10474,7 @@ try { if (localStorage.getItem('pv_dev') === '1') document.body.classList.add('d
 try { OnboardingSystem.maybeShow(); } catch (e) {}
 
 // Lokale Lern-Erinnerung ggf. anzeigen
-try { ReminderSystem.maybeShow(); } catch (e) {}
+try { ReminderSystem.maybeShow(); ReminderSystem.resync(); } catch (e) {}
 
 // PWA-Shortcuts (?go=quick|lexikon) aus manifest.json auswerten
 try {
