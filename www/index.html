@@ -6891,8 +6891,20 @@ const ProSystem = (() => {
   }
   async function buy(plan) {
     if (isNative()) return say(L('Pro in der App ist bald über Google Play erhältlich.', 'Pro in the app will soon be available via Google Play.', 'O Pro na app estará em breve disponível via Google Play.'));
-    try { const r = await api('/checkout', { plan, lang: PvI18n.ui() }); if (r.url) location.href = r.url; }
-    catch (e) { say(L('Kauf gerade nicht möglich – bitte später erneut versuchen.', 'Purchase not possible right now – please try again later.', 'Compra indisponível agora – tenta mais tarde.')); }
+    // Gratis-Server kann ~30 s aufwachen: sichtbares Feedback statt stiller Wartezeit
+    const btn = document.querySelector('.pro-plans + .btn-start');
+    const old = btn && btn.textContent;
+    if (btn) { btn.disabled = true; btn.textContent = L('Verbinde mit Stripe …', 'Connecting to Stripe …', 'A ligar ao Stripe …'); }
+    try {
+      const r = await api('/checkout', { plan, lang: PvI18n.ui() });
+      if (r.url) { location.href = r.url; return; }
+      throw new Error('no url');
+    } catch (e) {
+      if (btn) { btn.disabled = false; btn.textContent = old; }
+      // Grund mitanzeigen, damit ein Screenshot die Ursache zeigt
+      const why = String((e && e.message) || '').slice(0, 120);
+      say(L('Kauf gerade nicht möglich – bitte später erneut versuchen.', 'Purchase not possible right now – please try again later.', 'Compra indisponível agora – tenta mais tarde.') + (why ? ' (' + why + ')' : ''));
+    }
   }
   async function manage() {
     try { const r = await api('/portal', { license: localStorage.getItem(LS) }); if (r.url) window.open(r.url, '_blank'); }
