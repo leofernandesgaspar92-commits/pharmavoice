@@ -135,7 +135,7 @@
     .pv-res-pill.rp-coin { background:rgba(245,158,11,.14); border-color:rgba(245,158,11,.34); }
     .pv-res-pill.rp-gem  { background:rgba(6,182,212,.15);  border-color:rgba(6,182,212,.34); }
     .pv-res-pill.pv-energy-pill { background:rgba(255,138,61,.13); border-color:rgba(255,138,61,.32); }
-    .pv-energy-pill { position:relative; padding-bottom:5px; }
+    .pv-energy-pill { display:none !important; }
     .pv-energy-track { position:absolute; left:10px; right:10px; bottom:2px; height:3px; background:var(--border); border-radius:3px; overflow:hidden; }
     .pv-energy-fill { height:100%; background:linear-gradient(90deg,#FFC107,#FF9800); border-radius:3px; transition:width .4s ease; }
     .pv-energy-pill.low .pv-energy-fill { background:linear-gradient(90deg,#FF3366,#FF6B35); animation:pvEnergyPulse 1s ease-in-out infinite; }
@@ -1759,7 +1759,7 @@
       <span class="home-menu-icon">📖</span><div class="home-menu-label" data-i18n="menu_lessons">Lektionen</div>
     </button>
     <button class="home-menu-item mi-2" onclick="openModal()">
-      <span class="home-menu-icon">🎤</span><div class="home-menu-label" data-i18n="menu_practice">Sprachpraxis</div>
+      <span class="home-menu-icon">🎯</span><div class="home-menu-label" data-i18n="menu_practice">Lernstufen</div>
     </button>
     <button class="home-menu-item mi-3" onclick="startQuickPractice()">
       <span class="home-menu-icon">⚡</span><div class="home-menu-label" data-i18n="menu_quick">Blitzrunde</div>
@@ -1956,6 +1956,12 @@
       <input type="time" id="remTime" value="18:00" aria-label="Uhrzeit der Erinnerung" data-i18n-aria="aria_remtime" onchange="ReminderSystem.save()">
     </div>
     <div class="rem-note" data-i18n="rem_note">Erinnert dich beim Öffnen der App, wenn du heute noch nicht geübt hast.</div>
+  </div>
+
+  <div class="section-title" style="margin-top:24px" data-i18n="fb_title">Feedback</div>
+  <div class="backup-card">
+    <div class="backup-note" data-i18n="fb_note">Was fehlt dir, was nervt, welche Betonung stimmt nicht? Deine Nachricht hilft, PharmaVoice besser zu machen.</div>
+    <div class="backup-actions"><a class="backup-btn backup-export" style="text-decoration:none;text-align:center" href="mailto:leofernandesgaspar92@gmail.com?subject=PharmaVoice%20Feedback" data-i18n="fb_btn">✉️ Feedback senden</a></div>
   </div>
 
   <div class="section-title" style="margin-top:24px" data-i18n="backup_title">Datensicherung</div>
@@ -3756,7 +3762,10 @@ const UI_I18N = {
   lbl_points:    { de:'🪙 Punkte', en:'🪙 Points', pt:'🪙 Pontos' },
   menu_continue: { de:'Weiter lernen',      en:'Keep learning',     pt:'Continuar' },
   menu_lessons:  { de:'Lektionen',          en:'Lessons',           pt:'Lições' },
-  menu_practice: { de:'Sprachpraxis',       en:'Speaking practice', pt:'Prática de fala' },
+  fb_title:      { de:'Feedback', en:'Feedback', pt:'Feedback' },
+  fb_note:       { de:'Was fehlt dir, was nervt, welche Betonung stimmt nicht? Deine Nachricht hilft, PharmaVoice besser zu machen.', en:'What is missing, what is annoying, which stress is wrong? Your message helps make PharmaVoice better.', pt:'O que falta, o que incomoda, que acentuação está errada? A tua mensagem ajuda a melhorar o PharmaVoice.' },
+  fb_btn:        { de:'✉️ Feedback senden', en:'✉️ Send feedback', pt:'✉️ Enviar feedback' },
+  menu_practice: { de:'Lernstufen',         en:'Levels',            pt:'Níveis' },
   rep_listen:    { de:'Hören & Nachsprechen', en:'Listen & repeat', pt:'Ouvir e repetir' },
   menu_quick:    { de:'Blitzrunde',         en:'Blitz round',       pt:'Ronda relâmpago' },
   menu_profile:  { de:'Mein Profil',        en:'My profile',        pt:'Meu perfil' },
@@ -4672,6 +4681,7 @@ const BackupSystem = (() => {
     return data;
   }
   function exportBackup() {
+    try { localStorage.setItem('pv_backup_ts', String(Date.now())); } catch (e) {}
     const payload = { app: 'pharmavoice', version: 1, exportedAt: new Date().toISOString(), data: _collect() };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -6584,6 +6594,7 @@ function showResult() {
   }
   try { RatePrompt.maybeShow(Q.correct, Q.meds.length); } catch (e) {}
   if (Q.exam) { try { renderExamResult(); } catch (e) {} }
+  try { maybeBackupNudge(); } catch (e) {}
   showScreen('Result');
 }
 
@@ -6667,6 +6678,22 @@ const TtsEngine = (() => {
            _voices.find(v => (v.lang || '').toLowerCase().startsWith(base)) || null;
   }
   function isSupported() { return !!SYN || !!_native(); }
+  // Fehlt auf dem Gerät eine Stimme für die Sprache (häufig bei Hindi/Arabisch/Chinesisch),
+  // wird hörbar auf Englisch ausgewichen und einmalig erklärt, statt stumm zu bleiben.
+  const FALLBACK = 'en-US';
+  const _langOk = {};
+  function _hintMissing(lang) {
+    try {
+      const k = 'pv_tts_hint_' + lang; if (localStorage.getItem(k)) return; localStorage.setItem(k, '1');
+      setTimeout(() => { try { CharacterSystem.showBubble(L('Für diese Sprache ist auf deinem Gerät keine Stimme installiert – ich spreche Englisch. Stimmen findest du in den Handy-Einstellungen unter „Sprachausgabe".', 'No voice for this language is installed on your device – speaking English instead. You can add voices in your phone settings under "Text-to-speech".', 'Não há voz instalada para este idioma – vou falar em inglês. Podes adicionar vozes nas definições do telemóvel em "Texto para voz".'), 7000); } catch (e) {} }, 600);
+    } catch (e) {}
+  }
+  function _nativeSpeak(NT, text, opts, lang) {
+    const r = NT.speak({ text: text, lang: lang,
+      rate: opts.rate != null ? opts.rate : 0.9, pitch: opts.pitch != null ? opts.pitch : 1.0,
+      volume: opts.volume != null ? opts.volume : 1.0, category: 'playback' });
+    if (r && r.catch) r.catch(() => {});
+  }
   function speak(text, opts) {
     opts = opts || {};
     if (!text) return false;
@@ -6675,6 +6702,13 @@ const TtsEngine = (() => {
     if (NT) {
       try {
         if (NT.stop) { try { const p = NT.stop(); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
+        const want = opts.lang || 'de-DE';
+        if (NT.isLanguageSupported && _langOk[want] === undefined) {
+          NT.isLanguageSupported({ lang: want }).then(x => { _langOk[want] = !!(x && x.supported); }).catch(() => { _langOk[want] = true; })
+            .then(() => { if (!_langOk[want]) _hintMissing(want); _nativeSpeak(NT, text, opts, _langOk[want] ? want : FALLBACK); });
+          return true;
+        }
+        if (_langOk[want] === false) { _nativeSpeak(NT, text, opts, FALLBACK); return true; }
         const r = NT.speak({
           text: text,
           lang: opts.lang || 'de-DE',
@@ -6696,7 +6730,8 @@ const TtsEngine = (() => {
       u.rate   = opts.rate   != null ? opts.rate   : 0.9;
       u.pitch  = opts.pitch  != null ? opts.pitch  : 1.0;
       u.volume = opts.volume != null ? opts.volume : 1.0;
-      const v = _pickVoice(u.lang);
+      let v = _pickVoice(u.lang);
+      if (!v && _voices.length) { const fb = _pickVoice(FALLBACK); if (fb) { _hintMissing(u.lang); v = fb; u.lang = FALLBACK; } }
       if (v) u.voice = v;
       SYN.speak(u);
       // Android-WebView-Fix: Synthese kann „pausiert" starten → aufwecken.
@@ -6964,7 +6999,7 @@ const ProSystem = (() => {
   }
   function licenseCode() { try { return localStorage.getItem(LS) || ''; } catch (e) { return ''; } }
   return { init, buy, manage, redeem, licenseCode, gated, isNative,
-    isPro: () => state.active, unlocked: () => !gated() || state.active, state: () => state };
+    isPro: () => state.active, unlocked: () => !gated() || state.active || isNative(), state: () => state };
 })();
 
 function openProRedeem() {
@@ -7053,9 +7088,19 @@ function renderProStats() {
   </div>`;
 }
 
+// Sicherungs-Hinweis: Fortschritt liegt nur auf dem Gerät → ab 20 gelernten Wörtern
+// höchstens alle 14 Tage dezent an die Sicherung erinnern (nie direkt nach einer Sicherung).
+function maybeBackupNudge() {
+  const box = el('resRateArea'); if (!box || box.innerHTML.trim()) return;
+  const n = learnedWordsCount(); if (n < 20) return;
+  const last = Math.max(parseInt(localStorage.getItem('pv_backup_ts') || '0') || 0, parseInt(localStorage.getItem('pv_backup_nudge') || '0') || 0);
+  if (Date.now() - last < 14 * 86400000) return;
+  localStorage.setItem('pv_backup_nudge', String(Date.now()));
+  box.innerHTML = `<button class="pro-teaser" onclick="BackupSystem.exportBackup();this.remove()">💾 <span><b>${L('Fortschritt sichern','Back up your progress','Guardar o teu progresso')}</b><small>${L(`${n} Wirkstoffe gelernt – liegt nur auf diesem Gerät. Tippe für eine Sicherungsdatei.`,`${n} drugs learned – stored only on this device. Tap to save a backup file.`,`${n} fármacos aprendidos – só neste dispositivo. Toca para guardar uma cópia.`)}</small></span></button>`;
+}
 function refreshTierUI() {
   // Ohne eingerichteten Bezahl-Server: alles frei, neutrales Badge. Mit Server: Pro-Status.
-  const pro = ProSystem.gated();
+  const pro = ProSystem.gated() && !ProSystem.isNative();   // App: alles frei, kein Pro-Hinweis ohne Kaufmöglichkeit
   const label = !pro ? L('Voll freigeschaltet', 'Fully unlocked', 'Tudo liberado')
     : ProSystem.isPro() ? '⭐ Pro' : L('⭐ Pro holen', '⭐ Get Pro', '⭐ Obter Pro');
   ['homeTierBadge','profTierBadge'].forEach(id => {
@@ -7070,7 +7115,7 @@ function refreshTierUI() {
   if (banner) banner.innerHTML = '';
 }
 
-function openUpgrade() { if (ProSystem.gated()) renderProModal(); el('upgradeBg').classList.add('open'); }
+function openUpgrade() { if (ProSystem.gated() && !ProSystem.isNative()) { renderProModal(); try { fetch(PRO_API + '/health').catch(() => {}); } catch (e) {} } el('upgradeBg').classList.add('open'); }
 function closeUpgrade(e) {
   if (!e || e.target === el('upgradeBg')) el('upgradeBg').classList.remove('open');
 }
@@ -7260,94 +7305,6 @@ function devResetState() {
   logo.addEventListener('pointerdown', () => { pressTimer = setTimeout(toggleDevPanel, 700); });
   logo.addEventListener('pointerup',   () => clearTimeout(pressTimer));
   logo.addEventListener('pointerleave',() => clearTimeout(pressTimer));
-})();
-
-// ═══════════════════════════════════════════════
-//  PHARMA RUNNER – WORD DATABASE
-// ═══════════════════════════════════════════════
-const RN_WORDS = [
-  // Schmerzmittel
-  { word:"Acetylsalicylsäure", ipa:"aˌtseːtylzaliˈtsyːlˌzɔɪ̯ʁə", syl:"A·ce·tyl·sa·li·cyl·säu·re", indication:"Schmerzmittel, blutverdünnend",   cat:"Schmerzmittel",  diff:3 },
-  { word:"Ibuprofen",          ipa:"ibuˈproːfɛn",                  syl:"I·bu·pro·fen",              indication:"Schmerzmittel, Entzündungshemmer", cat:"Schmerzmittel",  diff:1 },
-  { word:"Paracetamol",        ipa:"paʁaˈtseːtamɔl",              syl:"Pa·ra·ce·ta·mol",           indication:"Fiebersenker, Schmerzmittel",      cat:"Schmerzmittel",  diff:1 },
-  { word:"Naproxen",           ipa:"naˈprɔksɛn",                  syl:"Na·pro·xen",                indication:"Rheuma, Gelenkschmerzen",          cat:"Schmerzmittel",  diff:1 },
-  { word:"Diclofenac",         ipa:"diˈkloːfenak",                syl:"Di·clo·fe·nac",             indication:"Entzündungshemmer, Schmerzgel",   cat:"Schmerzmittel",  diff:1 },
-  { word:"Metamizol",          ipa:"mɛtaˈmiːzɔl",                 syl:"Me·ta·mi·zol",              indication:"Starke Schmerzen, hohes Fieber",  cat:"Schmerzmittel",  diff:2 },
-  { word:"Tramadol",           ipa:"ˈtʁaːmadɔl",                  syl:"TRA·ma·dol",                indication:"Mittelstarke bis starke Schmerzen", cat:"Schmerzmittel", diff:1 },
-  // Herz-Kreislauf
-  { word:"Ramipril",           ipa:"ˈʁaːmipʁɪl",                  syl:"Ra·mi·pril",                indication:"Bluthochdruck, Herzinsuffizienz", cat:"Herz-Kreislauf", diff:1 },
-  { word:"Metoprolol",         ipa:"metoˈpʁoːlɔl",                syl:"Me·to·pro·lol",             indication:"Bluthochdruck, Herzrhythmus",     cat:"Herz-Kreislauf", diff:2 },
-  { word:"Amlodipin",          ipa:"amloˈdiːpɪn",                 syl:"Am·lo·di·pin",              indication:"Bluthochdruck, Koronare Herzkrankheit", cat:"Herz-Kreislauf", diff:1 },
-  { word:"Bisoprolol",         ipa:"bizoˈpʁoːlɔl",                syl:"Bi·so·pro·lol",             indication:"Bluthochdruck, Herzinsuffizienz", cat:"Herz-Kreislauf", diff:2 },
-  { word:"Valsartan",          ipa:"valˈzaʁtan",                  syl:"Val·sar·tan",               indication:"Bluthochdruck, Herzinfarkt-Prophylaxe", cat:"Herz-Kreislauf", diff:1 },
-  { word:"Rivaroxaban",        ipa:"ʁivaˈʁɔksaban",               syl:"Ri·va·rox·a·ban",           indication:"Blutverdünner, Thromboseschutz",  cat:"Herz-Kreislauf", diff:2 },
-  { word:"Spironolacton",      ipa:"ʃpiʁonoˈlakton",              syl:"Spi·ro·no·lac·ton",         indication:"Entwässerung, Herzinsuffizienz",  cat:"Herz-Kreislauf", diff:2 },
-  { word:"Clopidogrel",        ipa:"kloˈpiːdoɡʁɛl",               syl:"Clo·pi·do·grel",            indication:"Blutplättchenhemmer, Herzinfarkt", cat:"Herz-Kreislauf", diff:2 },
-  // Schilddrüse & Diabetes
-  { word:"Levothyroxin",       ipa:"leːvotyˈʁɔksiːn",             syl:"Le·vo·thy·ro·xin",          indication:"Schilddrüsenunterfunktion",        cat:"Schilddrüse",    diff:2 },
-  { word:"Metformin",          ipa:"mɛtˈfɔʁmɪn",                  syl:"Met·for·min",               indication:"Diabetes Typ 2",                  cat:"Diabetes",       diff:1 },
-  { word:"Liraglutid",         ipa:"liʁaˈɡluːtiːd",               syl:"Li·ra·glu·tid",             indication:"Diabetes, Adipositas",            cat:"Diabetes",       diff:2 },
-  { word:"Empagliflozin",      ipa:"ɛmpaɡliˈfloːtsiːn",           syl:"Em·pa·gli·flo·zin",         indication:"Diabetes Typ 2, Herzschutz",      cat:"Diabetes",       diff:3 },
-  { word:"Semaglutid",         ipa:"seːmaˈɡluːtiːd",              syl:"Se·ma·glu·tid",             indication:"Diabetes, Gewichtsreduktion",     cat:"Diabetes",       diff:2 },
-  { word:"Sitagliptin",        ipa:"sɪtaˈɡlɪptɪn",                syl:"Si·ta·glip·tin",            indication:"Diabetes Typ 2, Blutzucker",      cat:"Diabetes",       diff:2 },
-  // Antibiotika
-  { word:"Amoxicillin",        ipa:"amɔksiˈtsɪliːn",              syl:"A·mo·xi·cil·lin",           indication:"Bakterielle Infektionen",          cat:"Antibiotikum",   diff:2 },
-  { word:"Azithromycin",       ipa:"aːtsitʁoˈmyːtsiːn",           syl:"A·zi·thro·my·cin",          indication:"Atemwegsinfekte",                 cat:"Antibiotikum",   diff:3 },
-  { word:"Ciprofloxacin",      ipa:"tsiːpʁoflɔˈksaːziːn",         syl:"Ci·pro·flo·xa·cin",         indication:"Harnwegsinfekte, Magen-Darm",     cat:"Antibiotikum",   diff:3 },
-  { word:"Clarithromycin",     ipa:"klaːʁitʁoˈmyːtsiːn",          syl:"Cla·ri·thro·my·cin",        indication:"Magen-Darm-Infektionen",          cat:"Antibiotikum",   diff:3 },
-  { word:"Doxycyclin",         ipa:"dɔksitsyˈkliːn",              syl:"Do·xy·cyc·lin",             indication:"Borreliose, Akne, Chlamydien",    cat:"Antibiotikum",   diff:2 },
-  { word:"Levofloxacin",       ipa:"leːvoflɔˈksaːtsiːn",          syl:"Le·vo·flo·xa·cin",          indication:"Pneumonie, Harnwegsinfekte",      cat:"Antibiotikum",   diff:3 },
-  // Magen-Darm
-  { word:"Pantoprazol",        ipa:"pantopʁaˈtsoːl",              syl:"Pan·to·pra·zol",            indication:"Sodbrennen, Magenschutz",         cat:"Magen-Darm",     diff:1 },
-  { word:"Omeprazol",          ipa:"omeˈpʁaːtsɔl",                syl:"O·me·pra·zol",              indication:"Magensäureblocker",               cat:"Magen-Darm",     diff:1 },
-  { word:"Mesalazin",          ipa:"meːzalaˈtsiːn",               syl:"Me·sa·la·zin",              indication:"Morbus Crohn, Colitis ulcerosa",  cat:"Magen-Darm",     diff:2 },
-  { word:"Loperamid",          ipa:"lopeʁaˈmiːt",                 syl:"Lo·pe·ra·mid",              indication:"Durchfall",                       cat:"Magen-Darm",     diff:1 },
-  { word:"Domperidon",         ipa:"dompeʁiˈdoːn",                syl:"Dom·pe·ri·don",             indication:"Übelkeit, Magenentleerung",       cat:"Magen-Darm",     diff:2 },
-  // Lunge & Allergie
-  { word:"Cetirizin",          ipa:"tseːtiˈʁiːtsɪn",              syl:"Ce·ti·ri·zin",              indication:"Allergie, Heuschnupfen",          cat:"Allergie",       diff:1 },
-  { word:"Loratadin",          ipa:"loːʁataˈdiːn",                syl:"Lo·ra·ta·din",              indication:"Allergie, Nesselsucht",           cat:"Allergie",       diff:1 },
-  { word:"Salbutamol",         ipa:"zalbuˈtaːmɔl",                syl:"Sal·bu·ta·mol",             indication:"Asthma, COPD (Notfall)",          cat:"Atemwege",       diff:1 },
-  { word:"Budesonid",          ipa:"budəzoˈniːt",                 syl:"Bu·de·so·nid",              indication:"Asthma, COPD, Morbus Crohn",      cat:"Atemwege",       diff:1 },
-  { word:"Montelukast",        ipa:"monteˈluːkast",               syl:"Mon·te·lu·kast",            indication:"Asthma, Allergische Rhinitis",   cat:"Atemwege",       diff:2 },
-  { word:"Tiotropium",         ipa:"tioˈtʁoːpiʊm",                syl:"Ti·o·tro·pi·um",            indication:"COPD, Dauertherapie",            cat:"Atemwege",       diff:2 },
-  // Extreme / Bonus
-  { word:"Hydrochlorothiazid", ipa:"ˌhyːdʁokloːʁotiˈaːtsiːt",    syl:"Hy·dro·chlo·ro·thi·a·zid", indication:"Bluthochdruck, Entwässerung",     cat:"Diuretikum",     diff:3 },
-  { word:"Cholecalciferol",    ipa:"ˌkoːlekalˈtsiːfeʁɔl",         syl:"Cho·le·cal·ci·fe·rol",      indication:"Vitamin D, Knochengesundheit",    cat:"Vitamin",        diff:3 },
-  { word:"Esomeprazol",        ipa:"ˌeːzomeˈpʁaːtsɔl",            syl:"E·so·me·pra·zol",           indication:"Magenschutz (stärker)",           cat:"Magen-Darm",     diff:2 },
-  { word:"Desloratadin",       ipa:"dɛsloːʁataˈdiːn",             syl:"Des·lo·ra·ta·din",          indication:"Allergie (neuere Generation)",   cat:"Allergie",       diff:2 },
-  { word:"Levetiracetam",      ipa:"leːvɛtɪˈʁaːtsɛtam",           syl:"Le·ve·ti·ra·ce·tam",        indication:"Epilepsie",                       cat:"Neurologie",     diff:3 },
-  { word:"Rivaroxaban",        ipa:"ʁivaˈʁɔksaban",               syl:"Ri·va·rox·a·ban",           indication:"Antikoagulans, DOAK",            cat:"Antikoagulans",  diff:2 },
-  // Apotheken-Alltag
-  { word:"Rezeptur",           ipa:"ʁeˈtsɛptuːɐ̯",                 syl:"Re·zept·ur",                indication:"Individuelle Herstellung",        cat:"Apotheke",       diff:1 },
-  { word:"Substitution",       ipa:"zʊpstituˈtsi̯oːn",             syl:"Sub·sti·tu·ti·on",          indication:"Austausch von Medikamenten",     cat:"Apotheke",       diff:2 },
-  { word:"Defektur",           ipa:"defɛkˈtuːɐ̯",                  syl:"De·fek·tur",                indication:"Vorratsherstellung",             cat:"Apotheke",       diff:1 },
-  { word:"Suppositorium",      ipa:"zupoziˈtoːʁiʊm",              syl:"Sup·po·si·to·ri·um",        indication:"Rektale Darreichungsform",       cat:"Apotheke",       diff:3 },
-];
-
-// Runner-Wortliste automatisch aus der MEDS-Datenbank anreichern (dedupliziert),
-// damit der Runner alle Wirkstoffe kennt und mit dem Lern-Modus synchron bleibt.
-(function enrichRunnerWords() {
-  // Erst evtl. vorhandene Duplikate in der Original-Liste entfernen (erste Instanz behalten)
-  const have = new Set();
-  for (let i = 0; i < RN_WORDS.length; ) {
-    if (have.has(RN_WORDS[i].word)) RN_WORDS.splice(i, 1);
-    else { have.add(RN_WORDS[i].word); i++; }
-  }
-  MEDS.forEach(m => {
-    if (have.has(m.name)) return;
-    const info = MED_INFO[m.name] || {};
-    let ind = (info.indication || m.category || '').split('.')[0];
-    if (ind.length > 60) ind = ind.slice(0, 57) + '…';
-    RN_WORDS.push({
-      word: m.name,
-      ipa: (m.phonetic || '').replace(/\//g, ''),
-      syl: Array.isArray(m.syllables) ? m.syllables.join('·') : '',
-      indication: ind,
-      cat: m.category,
-      diff: Math.min(3, Math.max(1, Math.ceil((m.syllables ? m.syllables.length : 3) / 3))),
-    });
-    have.add(m.name);
-  });
 })();
 
 // ═══════════════════════════════════════════════
@@ -8500,9 +8457,6 @@ const ShopSystem = (() => {
     { id:'shield',  icon:'🛡️', tint:'mi-1', cost:200, currency:'coins',
       name:{ de:'Streak-Schild', en:'Streak shield', pt:'Escudo de sequência' },
       desc:{ de:'Schützt deinen Streak, wenn du einen Tag verpasst.', en:'Protects your streak if you miss a day.', pt:'Protege sua sequência se você perder um dia.' } },
-    { id:'energy',  icon:'⚡', tint:'mi-3', cost:5, currency:'gems',
-      name:{ de:'Energie-Auffüllung', en:'Energy refill', pt:'Recarga de energia' },
-      desc:{ de:'Füllt deine Energie sofort auf 100 auf.', en:'Instantly refills your energy to 100.', pt:'Recarrega sua energia para 100 na hora.' } },
     { id:'dblxp',   icon:'✨', tint:'mi-6', cost:150, currency:'coins',
       name:{ de:'Double-XP', en:'Double XP', pt:'XP em dobro' },
       desc:{ de:'Nächste Lern-Session bringt doppelte Punkte.', en:'Your next learning session earns double points.', pt:'A próxima sessão de estudo dá pontos em dobro.' } },
