@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>PharmaVoice – Lernnachweise für Betriebe und Schulen</title>
+<style>
+  :root{--bg:#F5F7FB;--card:#fff;--text:#16202E;--muted:#5E6A80;--green:#0AA593;--border:rgba(22,32,48,.12);--warn:#c25a12}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.5}
+  .wrap{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+  header{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}
+  h1{font-size:24px;margin:16px 0 6px} h2{font-size:17px;margin:28px 0 8px}
+  p{margin:6px 0} .muted{color:var(--muted);font-size:14px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;margin:14px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
+  .stat{border:1px solid var(--border);border-radius:12px;padding:12px;text-align:center}
+  .stat b{display:block;font-size:22px} .stat span{font-size:12px;color:var(--muted)}
+  .bar{height:10px;border-radius:99px;background:rgba(22,32,48,.08);overflow:hidden;margin-top:10px}
+  .bar i{display:block;height:100%;background:var(--green)}
+  button,.btn{font:inherit;font-weight:700;border-radius:12px;padding:11px 16px;border:1px solid var(--border);background:#fff;color:var(--text);cursor:pointer;text-decoration:none;display:inline-block}
+  .primary{background:var(--green);border-color:var(--green);color:#fff}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  table{width:100%;border-collapse:collapse;font-size:14px} th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--border)}
+  th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px} td.num,th.num{text-align:right}
+  .scroll{overflow-x:auto}
+  .note{font-size:13px;color:var(--muted);border-left:3px solid var(--border);padding-left:10px;margin-top:14px}
+  .warn{color:var(--warn)}
+  @media print{ .noprint{display:none!important} body{background:#fff} .card{border:1px solid #999} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><span>💊</span> PharmaVoice</header>
+  <h1>Lernnachweise</h1>
+  <p class="muted">Für Ausbilder:innen, Apothekenleitung und Lehrkräfte. Lernende schicken ihren Stand aus der App („Profil → Lernnachweis teilen"). Diese Seite zeigt ihn an und sammelt mehrere Nachweise in einer Liste.</p>
+
+  <div id="report"></div>
+
+  <h2 class="noprint">Meine Liste</h2>
+  <div class="card noprint">
+    <div id="list"></div>
+    <div class="row">
+      <button onclick="exportCsv()">Als Tabelle speichern (CSV)</button>
+      <button onclick="clearList()">Liste leeren</button>
+    </div>
+    <p class="note">Die Liste liegt nur in diesem Browser auf diesem Gerät – es gibt kein Konto und keinen Server, der sie speichert. Die Angaben stammen von den Lernenden selbst (Stand ihrer App) und sind kein geprüftes Zeugnis.</p>
+  </div>
+
+  <div class="card noprint">
+    <b>PharmaVoice für Ihr Team?</b>
+    <p class="muted">Aussprache und Wissen zu 440 Wirkstoffen, 12 Sprachen, offline nutzbar. Fragen zu Team-Lizenzen: <a href="mailto:leofernandesgaspar92@gmail.com?subject=PharmaVoice%20Team">leofernandesgaspar92@gmail.com</a></p>
+    <div class="row"><a class="btn" href="./">Zur App</a><a class="btn" href="https://play.google.com/store/apps/details?id=com.pharmavoice.app">Im Play Store</a></div>
+  </div>
+</div>
+<script>
+'use strict';
+const LS = 'pv_team_list';
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = (v, max) => { v = Number(v); return Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0; };
+const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+const fmt = iso => isDate(iso) ? iso.split('-').reverse().join('.') : '–';
+
+// Link-Inhalt lesen und streng prüfen (er kommt von außen)
+function parseReport() {
+  const m = location.hash.match(/[#&]r=([A-Za-z0-9_-]+)/);
+  if (!m) return null;
+  try {
+    const b = m[1].replace(/-/g, '+').replace(/_/g, '/');
+    const o = JSON.parse(decodeURIComponent(escape(atob(b))));
+    if (!o || o.v !== 1) return null;
+    const t = num(o.t, 5000) || 1;
+    return {
+      n: String(o.n || '').slice(0, 40) || 'Ohne Namen', d: isDate(o.d) ? o.d : '',
+      l: num(o.l, t), t, m: num(o.m, t), a: o.a == null ? null : num(o.a, 100), s: num(o.s, 9999), p: num(o.p, 9999999),
+      e: (Array.isArray(o.e) ? o.e : []).slice(0, 3).filter(x => Array.isArray(x) && isDate(x[0])).map(x => [x[0], num(x[1], 100)]),
+      w: (Array.isArray(o.w) ? o.w : []).slice(0, 3).map(x => String(x).slice(0, 40)),
+    };
+  } catch (e) { return null; }
+}
+const getList = () => { try { const l = JSON.parse(localStorage.getItem(LS)); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+const setList = l => { try { localStorage.setItem(LS, JSON.stringify(l)); } catch (e) {} };
+
+let current = parseReport();
+function renderReport() {
+  const box = document.getElementById('report');
+  if (!current) {
+    box.innerHTML = location.hash.includes('r=') ? '<div class="card"><b class="warn">Dieser Link ist unvollständig oder beschädigt.</b><p class="muted">Bitte die lernende Person um einen neuen Link.</p></div>' : '';
+    return;
+  }
+  const r = current, pct = Math.round(r.l / r.t * 100);
+  box.innerHTML = `<div class="card">
+    <div class="muted">Lernnachweis vom ${fmt(r.d)}</div>
+    <h2 style="margin:4px 0 0">${esc(r.n)}</h2>
+    <div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
+    <p class="muted">${r.l} von ${r.t} Wirkstoffen gelernt (${pct} %)</p>
+    <div class="grid">
+      <div class="stat"><b>${r.m}</b><span>sicher beherrscht</span></div>
+      <div class="stat"><b>${r.a == null ? '–' : r.a + ' %'}</b><span>Trefferquote</span></div>
+      <div class="stat"><b>${r.s}</b><span>Tage in Folge</span></div>
+      <div class="stat"><b>${r.e.length ? r.e[0][1] + ' %' : '–'}</b><span>letzte Prüfung${r.e.length ? ' (' + fmt(r.e[0][0]) + ')' : ''}</span></div>
+    </div>
+    ${r.w.length ? `<p style="margin-top:14px"><b>Noch üben:</b> ${r.w.map(esc).join(', ')}</p>` : ''}
+    <p class="note">„Sicher beherrscht" = dreimal in Folge richtig beantwortet. Prüfung = 20 Fragen ohne Hilfe, bestanden ab 75 %. Selbstauskunft aus der App, kein geprüftes Zeugnis.</p>
+    <div class="row noprint">
+      <button class="primary" onclick="addCurrent()">Zu meiner Liste hinzufügen</button>
+      <button onclick="window.print()">Drucken / als PDF speichern</button>
+    </div>
+  </div>`;
+}
+function addCurrent() {
+  if (!current) return;
+  const l = getList().filter(x => !(x.n === current.n && x.d === current.d));
+  // Je Person nur der neueste Stand
+  const rest = l.filter(x => x.n !== current.n || x.d > current.d);
+  if (!rest.some(x => x.n === current.n)) rest.push(current);
+  setList(rest); renderList();
+}
+function removeAt(i) { const l = sorted(); l.splice(i, 1); setList(l); renderList(); }
+function clearList() { if (confirm('Wirklich alle Einträge dieser Liste löschen?')) { setList([]); renderList(); } }
+const sorted = () => getList().slice().sort((a, b) => String(a.n).localeCompare(String(b.n)));
+function renderList() {
+  const l = sorted(), box = document.getElementById('list');
+  if (!l.length) { box.innerHTML = '<p class="muted">Noch keine Nachweise. Öffnen Sie einen Link, den Ihnen eine lernende Person geschickt hat, und tippen Sie auf „Zu meiner Liste hinzufügen".</p>'; return; }
+  box.innerHTML = `<div class="scroll"><table><thead><tr><th>Name</th><th>Stand</th><th class="num">Gelernt</th><th class="num">Sicher</th><th class="num">Treffer</th><th class="num">Prüfung</th><th></th></tr></thead><tbody>` +
+    l.map((r, i) => `<tr><td>${esc(r.n)}</td><td>${fmt(r.d)}</td><td class="num">${num(r.l, 5000)} / ${num(r.t, 5000)}</td><td class="num">${num(r.m, 5000)}</td><td class="num">${r.a == null ? '–' : num(r.a, 100) + ' %'}</td><td class="num">${Array.isArray(r.e) && r.e.length ? num(r.e[0][1], 100) + ' %' : '–'}</td><td><button onclick="removeAt(${i})" aria-label="Eintrag entfernen">✕</button></td></tr>`).join('') +
+    '</tbody></table></div>';
+}
+function exportCsv() {
+  const l = sorted(); if (!l.length) return;
+  // Zellen, die mit = + - @ beginnen, entschärfen (Schutz vor Formeln in Tabellenprogrammen)
+  const cell = v => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+  const rows = [['Name', 'Stand', 'Gelernt', 'Gesamt', 'Sicher beherrscht', 'Trefferquote %', 'Letzte Prüfung %', 'Tage in Folge']]
+    .concat(l.map(r => [r.n, r.d, r.l, r.t, r.m, r.a == null ? '' : r.a, Array.isArray(r.e) && r.e.length ? r.e[0][1] : '', r.s]));
+  const blob = new Blob(['\ufeff' + rows.map(r => r.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'pharmavoice-lernnachweise.csv'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+window.addEventListener('hashchange', () => { current = parseReport(); renderReport(); });
+renderReport(); renderList();
+</script>
+</body>
+</html>

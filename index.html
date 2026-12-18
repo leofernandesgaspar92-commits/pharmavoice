@@ -1960,6 +1960,12 @@
   <div id="profStats" class="prof-stats-card"></div>
   <div id="profProStats" style="margin-top:12px"></div>
 
+  <div class="section-title" style="margin-top:24px" data-i18n="rep_title">Lernnachweis</div>
+  <div class="backup-card">
+    <div class="backup-note" data-i18n="rep_note">Schick deinen Lernstand an Ausbilder:in, Chef:in oder Lehrer:in – als Link. Es wird nur geteilt, was du selbst abschickst.</div>
+    <div class="backup-actions"><button class="backup-btn backup-export" onclick="shareLearnReport()" data-i18n="rep_btn">📄 Lernnachweis teilen</button></div>
+  </div>
+
   <div class="section-title" style="margin-top:24px" data-i18n="prof_team">Mein Team</div>
   <div id="profTeamGrid"></div>
 
@@ -3793,6 +3799,9 @@ const UI_I18N = {
   menu_continue: { de:'Weiter lernen',      en:'Keep learning',     pt:'Continuar' },
   menu_lessons:  { de:'Lektionen',          en:'Lessons',           pt:'Lições' },
   seo_link:      { de:'Alle Wirkstoffe A–Z (Aussprache-Seiten)', en:'All drugs A–Z (pronunciation pages)', pt:'Todos os fármacos A–Z (páginas de pronúncia)' },
+  rep_title:     { de:'Lernnachweis', en:'Learning report', pt:'Relatório de estudo' },
+  rep_note:      { de:'Schick deinen Lernstand an Ausbilder:in, Chef:in oder Lehrer:in – als Link. Es wird nur geteilt, was du selbst abschickst.', en:'Send your progress to your trainer, manager or teacher – as a link. Only what you send yourself is shared.', pt:'Envia o teu progresso ao formador, chefe ou professor – como link. Só é partilhado o que tu próprio enviares.' },
+  rep_btn:       { de:'📄 Lernnachweis teilen', en:'📄 Share learning report', pt:'📄 Partilhar relatório' },
   fb_title:      { de:'Feedback', en:'Feedback', pt:'Feedback' },
   fb_note:       { de:'Was fehlt dir, was nervt, welche Betonung stimmt nicht? Deine Nachricht hilft, PharmaVoice besser zu machen.', en:'What is missing, what is annoying, which stress is wrong? Your message helps make PharmaVoice better.', pt:'O que falta, o que incomoda, que acentuação está errada? A tua mensagem ajuda a melhorar o PharmaVoice.' },
   fb_btn:        { de:'✉️ Feedback senden', en:'✉️ Send feedback', pt:'✉️ Enviar feedback' },
@@ -7237,6 +7246,36 @@ function practiceEngpass() {
   el('learnChip').textContent = `⚠️  ${L('Aktuell knapp', 'Currently short', 'Em falta')}`;
   showScreen('Learn');
   renderQ();
+}
+
+// ── Lernnachweis für Betriebe und Schulen (ohne Konto, ohne Server) ──
+// Der Lernstand steckt im Link selbst (hinter #, wird nicht an den Webserver übertragen). Die Empfängerseite
+// team.html zeigt ihn an und sammelt mehrere Nachweise lokal im Browser der Lehrperson.
+const TEAM_URL = 'https://leofernandesgaspar92-commits.github.io/pharmavoice/team.html';
+function buildLearnReport(name) {
+  let sessions = []; try { sessions = JSON.parse(localStorage.getItem('pv_smart_sessions')) || []; } catch (e) {}
+  const tot = sessions.reduce((a, e) => a + (e.total || 0), 0), cor = sessions.reduce((a, e) => a + (e.correct || 0), 0);
+  let ex = []; try { ex = JSON.parse(localStorage.getItem('pv_exam_history') || '[]'); } catch (e) {}
+  const cats = {};
+  MEDS.forEach(m => { const d = SM2[m.name]; const o = cats[m.category] = cats[m.category] || [0, 0]; o[1]++; if (d && d.reps >= 3) o[0]++; });
+  const weak = Object.entries(cats).filter(([, o]) => o[1] >= 5).sort((a, b) => a[1][0] / a[1][1] - b[1][0] / b[1][1]).slice(0, 3).map(([c]) => c);
+  return { v: 1, n: String(name || '').slice(0, 40), d: new Date().toISOString().slice(0, 10),
+    l: learnedWordsCount(), t: MEDS.length, m: MEDS.filter(m => SM2[m.name] && SM2[m.name].reps >= 3).length,
+    a: tot ? Math.round(cor / tot * 100) : null, s: S.streak || 0, p: lifetimePts(),
+    e: ex.slice(0, 3).map(x => [x.d, x.pct]), w: weak };
+}
+function shareLearnReport() {
+  let name = getPlayerName();
+  if (!name) { name = (prompt(L('Dein Name für den Nachweis:', 'Your name for the report:', 'O teu nome para o relatório:')) || '').trim(); if (!name) return; }
+  const json = JSON.stringify(buildLearnReport(name));
+  const b64 = btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const url = TEAM_URL + '#r=' + b64;
+  const text = L(`Mein PharmaVoice-Lernnachweis (${name})`, `My PharmaVoice learning report (${name})`, `O meu relatório PharmaVoice (${name})`);
+  const done = () => { try { CharacterSystem.showBubble(L('Link kopiert – schick ihn per Nachricht oder E-Mail weiter.', 'Link copied – send it by message or email.', 'Link copiado – envia por mensagem ou e-mail.'), 4000); } catch (e) {} };
+  if (navigator.share) navigator.share({ title: 'PharmaVoice', text, url }).catch(() => {});
+  else if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => prompt('Link', url));
+  else prompt('Link', url);
+  return url;
 }
 
 function refreshTierUI() {
