@@ -1163,6 +1163,16 @@
     .eng-actions { display:flex; gap:8px; margin-top:12px; }
     .eng-foot { font-size:11px; color:var(--text2); margin-top:10px; line-height:1.4; }
     .lex-eng { font-size:12px; margin-inline-start:4px; }
+    .home-more { margin:8px 0 4px; }
+    .home-more > summary { list-style:none; cursor:pointer; text-align:center; padding:12px; border-radius:14px; border:1px dashed var(--border); color:var(--text2); font-size:14px; font-weight:700; user-select:none; }
+    .home-more > summary::-webkit-details-marker { display:none; }
+    .home-more > summary::after { content:' ▾'; }
+    .home-more[open] > summary::after { content:' ▴'; }
+    .home-more .more-open { display:none; }
+    .home-more[open] .more-open { display:inline; }
+    .home-more[open] .more-closed { display:none; }
+    .report-link { background:none; border:0; padding:6px 4px; font:inherit; font-size:12.5px; color:var(--text2); text-decoration:underline; cursor:pointer; }
+    #reportRow { text-align:center; margin-top:2px; }
     .lang-btn:hover  { background:rgba(var(--fg),.18); }
 
 
@@ -1667,6 +1677,7 @@
       <button class="med-listen-btn lex-fav-btn" id="lexSheetFav" onclick="lexSheetToggleFav()">☆ Merken</button>
     </div>
     <div class="lex-sheet-info" id="lexSheetInfo"></div>
+    <div style="text-align:center"><button class="report-link" onclick="reportWord(_lexSheetMed && _lexSheetMed.name)" data-i18n="report_word">Betonung falsch? Melden</button></div>
     <button class="btn-start" style="margin-top:16px" onclick="lexSheetPractice()"><span data-i18n="lex_start_practice">▶ Diese Übung starten</span></button>
     <button class="upgrade-close" onclick="closeLexSheet()" data-i18n="close_btn">Schließen</button>
   </div>
@@ -1788,29 +1799,35 @@
   <div id="upgradeBannerHome"></div>
 
   <!-- Daily challenge -->
+  <!-- Immer sichtbar: nur, was jetzt etwas zu tun gibt -->
   <div id="homeDailyGoal"></div>
-  <div id="homeStreakWeek"></div>
-  <div id="homeWeekReview"></div>
   <div id="homeDueCard"></div>
-  <div id="homeWordCard"></div>
-  <div id="homeSeasonCard"></div>
-  <div id="homeMissionCard"></div>
-
-  <!-- Progress -->
-  <div class="section-title" data-i18n="sec_progress">DEIN FORTSCHRITT</div>
-  <div class="home-progress-card">
-    <div class="home-progress-row">
-      <span id="homeProgLevel">Level 1/30</span>
-      <span id="homeProgXp">🪙 0</span>
-      <span id="homeProgStreak">🔥 Streak: 0 Tage</span>
-    </div>
-    <div class="home-progress-bar"><div class="home-progress-fill" id="homeProgFill" style="width:0%"></div></div>
-  </div>
-
-  <!-- World progress -->
-  <div class="section-title" data-i18n="sec_world">WELT-FORTSCHRITT</div>
-  <div id="homeWorldCard"></div>
   <div id="homeEngpassCard"></div>
+
+  <!-- Der Rest ist einklappbar, damit die Startseite ruhig bleibt -->
+  <details class="home-more" id="homeMore">
+    <summary><span class="more-closed" data-i18n="home_more">Mehr anzeigen: Woche, Mission, Fortschritt</span><span class="more-open" data-i18n="home_less">Weniger anzeigen</span></summary>
+    <div id="homeStreakWeek"></div>
+    <div id="homeWeekReview"></div>
+    <div id="homeWordCard"></div>
+    <div id="homeSeasonCard"></div>
+    <div id="homeMissionCard"></div>
+
+    <!-- Progress -->
+    <div class="section-title" data-i18n="sec_progress">DEIN FORTSCHRITT</div>
+    <div class="home-progress-card">
+      <div class="home-progress-row">
+        <span id="homeProgLevel">Level 1/30</span>
+        <span id="homeProgXp">🪙 0</span>
+        <span id="homeProgStreak">🔥 Streak: 0 Tage</span>
+      </div>
+      <div class="home-progress-bar"><div class="home-progress-fill" id="homeProgFill" style="width:0%"></div></div>
+    </div>
+
+    <!-- World progress -->
+    <div class="section-title" data-i18n="sec_world">WELT-FORTSCHRITT</div>
+    <div id="homeWorldCard"></div>
+  </details>
 
   <div class="home-lang-row" role="group" aria-label="Sprache und Audio">
     <button class="lang-btn lang-pick" onclick="openLangPicker()" aria-label="Sprache wählen / Choose language"><span class="lang-cur-flag">🇩🇪</span><span class="lang-cur-name">Deutsch</span><span class="lang-pick-globe">🌐</span></button>
@@ -1853,6 +1870,7 @@
   </div>
   <div class="q-label" data-i18n="learn_q">Welche Silbe wird betont?</div>
   <div class="feedback-box" id="feedbackBox"></div>
+  <div id="reportRow" style="display:none"><button class="report-link" onclick="reportWord()" data-i18n="report_word">Betonung falsch? Melden</button></div>
   <div class="options" id="optGrid"></div>
   <div class="repeat-coach">
     <button class="repeat-btn" id="repeatBtn" onclick="practiceRepeat()" aria-label="Hören und nachsprechen">
@@ -3776,6 +3794,9 @@ const UI_I18N = {
   fb_title:      { de:'Feedback', en:'Feedback', pt:'Feedback' },
   fb_note:       { de:'Was fehlt dir, was nervt, welche Betonung stimmt nicht? Deine Nachricht hilft, PharmaVoice besser zu machen.', en:'What is missing, what is annoying, which stress is wrong? Your message helps make PharmaVoice better.', pt:'O que falta, o que incomoda, que acentuação está errada? A tua mensagem ajuda a melhorar o PharmaVoice.' },
   fb_btn:        { de:'✉️ Feedback senden', en:'✉️ Send feedback', pt:'✉️ Enviar feedback' },
+  home_more:     { de:'Mehr anzeigen: Woche, Mission, Fortschritt', en:'Show more: week, mission, progress', pt:'Ver mais: semana, missão, progresso' },
+  home_less:     { de:'Weniger anzeigen', en:'Show less', pt:'Ver menos' },
+  report_word:   { de:'Betonung falsch? Melden', en:'Wrong stress? Report', pt:'Acentuação errada? Reportar' },
   menu_practice: { de:'Lernstufen',         en:'Levels',            pt:'Níveis' },
   rep_listen:    { de:'Hören & Nachsprechen', en:'Listen & repeat', pt:'Ouvir e repetir' },
   menu_quick:    { de:'Blitzrunde',         en:'Blitz round',       pt:'Ronda relâmpago' },
@@ -5419,6 +5440,7 @@ function renderQ() {
   });
   _learnCtx = { correct, med };
   el('btnNext').classList.remove('show');
+  { const rr = el('reportRow'); if (rr) rr.style.display = 'none'; }
   blitzStart(med, correct);
 }
 
@@ -5499,6 +5521,7 @@ function scoreAnswer(good, med) {
   refreshUI();
   renderAchievements();
   el('btnNext').classList.add('show');
+  { const rr = el('reportRow'); if (rr) rr.style.display = ''; }
   blitzAfterAnswer();
 }
 
@@ -6923,6 +6946,7 @@ const PaymentService = (() => {
 // ══ PRO (Stripe im Web, Google Play Billing in der App – geplant) ══
 // Solange PRO_API leer ist, ist alles frei und kein Kauf sichtbar (sicher auslieferbar).
 // Einrichtung: siehe server/README.md
+const APP_VERSION = '1.5';
 const PRO_API = 'https://pharmavoice-pro.onrender.com';             // z. B. 'https://pharmavoice-pro.onrender.com'
 const PRO_PUBLIC_KEY = {"kty":"EC","crv":"P-256","x":"xS4xYbkjyn9jULwIrJi-OpDfoGY-Ds0Bl-g2d_9mXbQ","y":"y79o9ao8V2_zFrNxLjIIVSFsX01bCZ9u9dgGQNOXLjk"};    // {kty,crv,x,y} aus `node server/keygen.js`
 const PRO_PRICES = { monthly: '1,99 €', yearly: '9,99 €' };
@@ -7187,6 +7211,18 @@ const EngpassSystem = (() => {
   }
   return { init, forMed, list, lineFor, homeCard, rerender };
 })();
+// „Betonung falsch? Melden": öffnet eine vorausgefüllte E-Mail – ohne Tracking, nichts wird automatisch gesendet.
+function reportWord(name) {
+  const med = name ? MEDS.find(m => m.name === name) : (Q && Q.meds ? Q.meds[Q.idx] : null);
+  if (!med) return;
+  const body = ['Wirkstoff: ' + med.name,
+    'Angezeigte Silben: ' + (med.syllables || []).join('·'),
+    'Lautschrift: ' + (med.phonetic || ''),
+    'Sprache der App: ' + PvI18n.ui(),
+    'App-Version: ' + APP_VERSION, '',
+    'Was ist falsch / wie wird es richtig betont? (bitte hier schreiben)', '', ''].join('\n');
+  location.href = 'mailto:leofernandesgaspar92@gmail.com?subject=' + encodeURIComponent('PharmaVoice – Betonung melden: ' + med.name) + '&body=' + encodeURIComponent(body);
+}
 function practiceEngpass() {
   const l = EngpassSystem.list(); if (!l.length) return;
   const meds = l.slice(0, 5).map(x => x.m);
@@ -10522,6 +10558,7 @@ window.addEventListener('popstate', function (e) {
 load();
 refreshTierUI();
 try { ProSystem.init(); } catch (e) {}
+try { const hm = document.getElementById('homeMore'); if (hm) { if (localStorage.getItem('pv_home_more') === '1') hm.open = true; hm.addEventListener('toggle', () => { try { localStorage.setItem('pv_home_more', hm.open ? '1' : '0'); } catch (e) {} }); } } catch (e) {}
 try { EngpassSystem.init(); } catch (e) {}
 setTimeout(() => gameDesigner.checkForUpdate(), 1500);
 MusicSystem.initFromPrefs();
