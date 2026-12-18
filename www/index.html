@@ -1153,6 +1153,16 @@
     .exam-bar { height:8px; border-radius:99px; background:rgba(var(--fg),.08); overflow:hidden; }
     .exam-bar i { display:block; height:100%; background:var(--green,#2ecc71); border-radius:99px; }
     .exam-legend { font-size:11.5px; opacity:.7; margin-top:8px; color:var(--text); }
+    .eng-card { background:linear-gradient(135deg, var(--bg2), var(--bg3)); border:1px solid rgba(255,138,61,.4); border-radius:var(--r); padding:14px; margin:12px 0; box-shadow:var(--shadow); }
+    .eng-badge { font-size:12px; font-weight:800; color:#c25a12; }
+    .eng-body { font-size:13px; color:var(--text); margin-top:8px; line-height:1.45; }
+    .eng-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+    .eng-chip { padding:4px 10px; border-radius:99px; font-size:13px; font-weight:700; border:1px solid rgba(255,138,61,.45); background:rgba(255,138,61,.12); color:var(--text); }
+    .eng-chip.kritisch { border-color:rgba(229,72,77,.55); background:rgba(229,72,77,.12); }
+    .eng-more { font-size:13px; font-weight:700; color:var(--text2); align-self:center; }
+    .eng-actions { display:flex; gap:8px; margin-top:12px; }
+    .eng-foot { font-size:11px; color:var(--text2); margin-top:10px; line-height:1.4; }
+    .lex-eng { font-size:12px; margin-inline-start:4px; }
     .lang-btn:hover  { background:rgba(var(--fg),.18); }
 
 
@@ -1800,6 +1810,7 @@
   <!-- World progress -->
   <div class="section-title" data-i18n="sec_world">WELT-FORTSCHRITT</div>
   <div id="homeWorldCard"></div>
+  <div id="homeEngpassCard"></div>
 
   <div class="home-lang-row" role="group" aria-label="Sprache und Audio">
     <button class="lang-btn lang-pick" onclick="openLangPicker()" aria-label="Sprache wählen / Choose language"><span class="lang-cur-flag">🇩🇪</span><span class="lang-cur-name">Deutsch</span><span class="lang-pick-globe">🌐</span></button>
@@ -4571,6 +4582,7 @@ function renderHomeDashboard() {
   renderDueCard();
   // Wort des Tages (deterministisch pro Kalendertag)
   if (el('homeWordCard')) el('homeWordCard').innerHTML = renderWordOfDay();
+  EngpassSystem.rerender();
 
   // Daily mission card (reuse existing renderer)
   if (el('homeSeasonCard')) el('homeSeasonCard').innerHTML = SeasonalEventSystem.renderCard();
@@ -7098,6 +7110,97 @@ function maybeBackupNudge() {
   localStorage.setItem('pv_backup_nudge', String(Date.now()));
   box.innerHTML = `<button class="pro-teaser" onclick="BackupSystem.exportBackup();this.remove()">💾 <span><b>${L('Fortschritt sichern','Back up your progress','Guardar o teu progresso')}</b><small>${L(`${n} Wirkstoffe gelernt – liegt nur auf diesem Gerät. Tippe für eine Sicherungsdatei.`,`${n} drugs learned – stored only on this device. Tap to save a backup file.`,`${n} fármacos aprendidos – só neste dispositivo. Toca para guardar uma cópia.`)}</small></span></button>`;
 }
+
+// ══ ENGPASS-CHECK: amtliche BASG-Liste (Österreich) ↔ Wirkstoffe in PharmaVoice ══
+// Der Lizenzserver liest die öffentliche BASG-Liste und liefert sie je Wirkstoff. Hier wird sie mit den
+// 440 Wirkstoffen abgeglichen. Ohne Verbindung zeigt die App einen älteren Stand (mit Datum) oder nichts.
+// Wichtig: „Eingeschränkt" betrifft einzelne Präparate, nicht den Wirkstoff insgesamt – und es werden keine
+// Ersatzwirkstoffe genannt (die Quelle liefert keine). Reine Lernhilfe, keine Beratung.
+const APOPULSE_URL = 'https://www.apopulse.com/?utm_source=pharmavoice&utm_medium=app&utm_campaign=engpass';
+const EngpassSystem = (() => {
+  const LS = 'pv_engpass', TTL = 6 * 3600 * 1000, STALE = 7 * 24 * 3600 * 1000;
+  const SKIP_CAT = ['Darreichungsform', 'Medizinprodukt'];
+  let data = null, idx = null, cache = new Map();
+  const tok = s => String(s || '').toLowerCase().split(/[^a-zäöüßéèç]+/).filter(Boolean);
+  function setData(d) {
+    data = d; cache = new Map(); idx = new Map();
+    (d.items || []).forEach(it => { const ts = tok(it.w); it._t = ts; new Set(ts).forEach(t => { (idx.get(t) || idx.set(t, []).get(t)).push(it); }); });
+  }
+  function forMed(name) {
+    if (!data) return null;
+    if (cache.has(name)) return cache.get(name);
+    const mt = tok(name); let res = null;
+    if (mt.length && mt[0].length >= 4) {
+      (idx.get(mt[0]) || []).forEach(it => {
+        const ok = mt.length === 1 || (' ' + it._t.join(' ') + ' ').includes(' ' + mt.join(' ') + ' ');
+        if (!ok) return;
+        res = res || { s: 'eingeschraenkt', n: 0, bis: '' };
+        if (it.s === 'kritisch') res.s = 'kritisch';
+        res.n += it.n || 1;
+        if (it.bis && (!res.bis || it.bis < res.bis)) res.bis = it.bis;
+      });
+    }
+    cache.set(name, res); return res;
+  }
+  function list() {
+    if (!data || !Array.isArray(MEDS)) return [];
+    return MEDS.filter(m => !SKIP_CAT.includes(m.category)).map(m => ({ m, e: forMed(m.name) })).filter(x => x.e)
+      .sort((a, b) => (b.e.s === 'kritisch') - (a.e.s === 'kritisch') || b.e.n - a.e.n || a.m.name.localeCompare(b.m.name));
+  }
+  const fmtDate = iso => { try { return new Date(iso + 'T12:00:00').toLocaleDateString(PvI18n.ui(), { day: 'numeric', month: 'numeric', year: 'numeric' }); } catch (e) { return iso; } };
+  const standTxt = () => data && data.stand ? fmtDate(String(data.stand).slice(0, 10)) : '';
+  function lineFor(e) {
+    const base = e.s === 'kritisch'
+      ? L(`Aktuell nicht verfügbar: ${e.n} Präparat(e)`, `Currently unavailable: ${e.n} product(s)`, `Atualmente indisponível: ${e.n} produto(s)`)
+      : L(`Aktuell eingeschränkt: ${e.n} Präparat(e)`, `Currently restricted: ${e.n} product(s)`, `Atualmente restrito: ${e.n} produto(s)`);
+    return base + (e.bis ? ' · ' + L('Wiederbelieferung ab ', 'expected back from ', 'previsto a partir de ') + fmtDate(e.bis) : '');
+  }
+  async function init() {
+    if (typeof PRO_API === 'undefined' || !PRO_API) return;
+    let c = null; try { c = JSON.parse(localStorage.getItem(LS)); } catch (e) {}
+    const age = c ? Date.now() - c.t : Infinity;
+    if (c && age < STALE) setData(c.d);
+    rerender();
+    if (age < TTL) return;
+    try {
+      const r = await fetch(PRO_API + '/engpaesse', { signal: AbortSignal.timeout ? AbortSignal.timeout(9000) : undefined });
+      const d = await r.json();
+      if (d && d.ok && Array.isArray(d.items)) { setData(d); try { localStorage.setItem(LS, JSON.stringify({ t: Date.now(), d })); } catch (e) {} rerender(); }
+    } catch (e) { /* ohne Verbindung bleibt der letzte Stand */ }
+  }
+  function rerender() { try { const h = el('homeEngpassCard'); if (h) h.innerHTML = homeCard(); } catch (e) {} }
+  function homeCard() {
+    const l = list(); if (!l.length) return '';
+    const top = l.slice(0, 3);
+    const chips = top.map(x => `<span class="eng-chip ${x.e.s}">${x.m.name}</span>`).join('');
+    const more = l.length > 3 ? ` <span class="eng-more">+${l.length - 3}</span>` : '';
+    return `<div class="eng-card">
+      <div class="eng-head"><span class="eng-badge">⚠️ ${L('Aktuell knapp in Österreich', 'Currently short in Austria', 'Atualmente em falta na Áustria')}</span></div>
+      <div class="eng-body">${L(`Bei <b>${l.length}</b> deiner Wirkstoffe sind laut Behörde (BASG) einzelne Präparate eingeschränkt:`, `For <b>${l.length}</b> of your drugs, individual products are restricted according to the authority (BASG):`, `Em <b>${l.length}</b> dos teus fármacos há produtos restritos segundo a autoridade (BASG):`)}</div>
+      <div class="eng-chips">${chips}${more}</div>
+      <div class="eng-actions">
+        <button class="wod-btn wod-practice" onclick="practiceEngpass()">▶ ${L('Diese Wirkstoffe üben', 'Practice these drugs', 'Praticar estes fármacos')}</button>
+        <button class="wod-btn wod-listen" onclick="window.open(APOPULSE_URL,'_blank','noopener')">${L('Mehr bei ApoPulse', 'More on ApoPulse', 'Mais na ApoPulse')} ↗</button>
+      </div>
+      <div class="eng-foot">${L('Quelle: BASG', 'Source: BASG', 'Fonte: BASG')}${standTxt() ? ', ' + L('Stand ', 'as of ', 'em ') + standTxt() : ''} · ${L('Lernhilfe, keine Beratung. Betrifft einzelne Präparate, nicht den Wirkstoff insgesamt.', 'Learning aid, not advice. Affects individual products, not the substance as a whole.', 'Apoio ao estudo, não é aconselhamento. Afeta produtos individuais, não a substância no todo.')}</div>
+    </div>`;
+  }
+  return { init, forMed, list, lineFor, homeCard, rerender };
+})();
+function practiceEngpass() {
+  const l = EngpassSystem.list(); if (!l.length) return;
+  const meds = l.slice(0, 5).map(x => x.m);
+  // Auffüllen mit Wirkstoffen derselben Gruppen (Lernen, keine Therapie-Empfehlung)
+  for (const m of meds.slice()) {
+    const extra = MEDS.filter(x => x.category === m.category && !meds.includes(x)).sort(() => Math.random() - 0.5)[0];
+    if (extra && meds.length < 10) meds.push(extra);
+  }
+  Q = { meds, idx: 0, correct: 0, sessionXP: 0, streak: 0, answered: false, lvId: 1, xpMult: 1, results: [] };
+  el('learnChip').textContent = `⚠️  ${L('Aktuell knapp', 'Currently short', 'Em falta')}`;
+  showScreen('Learn');
+  renderQ();
+}
+
 function refreshTierUI() {
   // Ohne eingerichteten Bezahl-Server: alles frei, neutrales Badge. Mit Server: Pro-Status.
   const pro = ProSystem.gated() && !ProSystem.isNative();   // App: alles frei, kein Pro-Hinweis ohne Kaufmöglichkeit
@@ -8837,7 +8940,7 @@ const LexikonSystem = (() => {
       const diffDot = `<span class="lex-diff lex-diff-${diff}" title="${diffLabel}" aria-label="${diffLabel}">●</span>`;
       return `<div class="lex-card ${learned ? 'learned' : ''}">
         <div class="lex-card-main" role="button" tabindex="0" onclick="openLexSheet('${safe}')" aria-label="${L('Aussprache ansehen','View pronunciation','Ver pronúncia')}: ${m.name} (${diffLabel})">
-          <div class="lex-card-name">${diffDot} ${m.name} ${learned ? '<span class="lex-check">✓</span>' : ''} ${favHas(m.name) ? '<span class="lex-fav-star" aria-hidden="true">★</span>' : ''} <span class="lex-practice-hint">›</span></div>
+          <div class="lex-card-name">${diffDot} ${m.name} ${learned ? '<span class="lex-check">✓</span>' : ''} ${favHas(m.name) ? '<span class="lex-fav-star" aria-hidden="true">★</span>' : ''} ${EngpassSystem.forMed(m.name) ? '<span class="lex-eng" title="BASG">⚠️</span>' : ''} <span class="lex-practice-hint">›</span></div>
           <div class="lex-card-ipa">${m.phonetic || ''}</div>
           ${info.indication ? `<div class="lex-card-ind">${indFor(m.name, info)}</div>` : ''}
         </div>
@@ -8917,6 +9020,8 @@ function openLexSheet(name) {
   addRow(L('Anwendung','Use','Indicação'), info.indication ? indFor(med.name, info) : '');
   addRow(L('Wirkstoffklasse','Drug class','Classe'), info.drugClass ? classFor(info.drugClass) : '');
   addRow(L('ATC-Code','ATC code','Código ATC'), info.atcCode);
+  { const e = EngpassSystem.forMed(med.name);
+    if (e) addRow('⚠️ ' + L('Lieferlage (AT)', 'Supply (AT)', 'Abastecimento (AT)'), `${EngpassSystem.lineFor(e)} <small>(BASG)</small>`); }
   const infoEl = el('lexSheetInfo'); if (infoEl) infoEl.innerHTML = ih;
   _lexSheetSyncFav();
   el('lexSheetBg').classList.add('open');
@@ -10417,6 +10522,7 @@ window.addEventListener('popstate', function (e) {
 load();
 refreshTierUI();
 try { ProSystem.init(); } catch (e) {}
+try { EngpassSystem.init(); } catch (e) {}
 setTimeout(() => gameDesigner.checkForUpdate(), 1500);
 MusicSystem.initFromPrefs();
 applyI18n();

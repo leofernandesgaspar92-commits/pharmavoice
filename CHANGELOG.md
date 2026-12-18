@@ -1,3 +1,6 @@
+## v1.4 / v1.5 (in Arbeit)
+- **Engpass-Check:** Abgleich der amtlichen BASG-Liste (Österreich) mit den 440 Wirkstoffen – Karte auf der Startseite („Aktuell knapp"), Hinweis im Lexikon, Übungsmodus „Diese Wirkstoffe üben", Link zu ApoPulse. Eigener Endpunkt `/engpaesse` im Lizenzserver (6 h Zwischenspeicher, älterer Stand bei Ausfall). Keine erfundenen Ersatzwirkstoffe.
+
 ## v1.3 (in Vorbereitung)
 - 12 Sprachen: DE, EN, PT + ES, FR, IT, TR, PL, RU, AR (rechts-nach-links), HI, ZH; Gerätesprache wird beim ersten Start erkannt; ein Sprach-Button statt Flaggenreihe
 - Sprachausgabe mit passender Landesstimme
