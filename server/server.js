@@ -15,6 +15,7 @@
 'use strict';
 const http = require('http');
 const crypto = require('crypto');
+const { createEngpassService } = require('./engpass');
 
 const ENV = process.env;
 const STRIPE = ENV.STRIPE_API_BASE || 'https://api.stripe.com';
@@ -88,8 +89,13 @@ function licenseFor(sub) {
   });
 }
 
+// ── Lieferengpässe (BASG) ──
+const engpass = createEngpassService({ urls: ENV.BASG_URLS ? ENV.BASG_URLS.split(',') : undefined });
+
 // ── Endpunkte ──
 const routes = {
+  async 'GET /engpaesse'() { return engpass.payload(); },
+
   async 'POST /checkout'(body) {
     const price = body.plan === 'yearly' ? ENV.PRICE_YEARLY : ENV.PRICE_MONTHLY;
     if (!price) throw Object.assign(new Error('Plan nicht konfiguriert'), { status: 400 });
@@ -148,7 +154,7 @@ function corsHeaders(origin) {
 
 const server = http.createServer(async (req, res) => {
   const cors = corsHeaders(req.headers.origin);
-  const send = (status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json', ...cors }); res.end(JSON.stringify(obj)); };
+  const send = (status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json', ...(req.method === 'GET' && req.url.startsWith('/engpaesse') ? { 'Cache-Control': 'public, max-age=900' } : {}), ...cors }); res.end(JSON.stringify(obj)); };
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
   const route = routes[req.method + ' ' + req.url.split('?')[0]];
   if (!route) return send(404, { error: 'Nicht gefunden' });
