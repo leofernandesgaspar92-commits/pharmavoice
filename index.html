@@ -1829,6 +1829,7 @@
     <div id="homeWorldCard"></div>
   </details>
 
+  <a href="w/" id="seoLink" style="display:block;text-align:center;font-size:12.5px;color:var(--text2);margin-top:14px;text-decoration:underline" data-i18n="seo_link">Alle Wirkstoffe A–Z (Aussprache-Seiten)</a>
   <div class="home-lang-row" role="group" aria-label="Sprache und Audio">
     <button class="lang-btn lang-pick" onclick="openLangPicker()" aria-label="Sprache wählen / Choose language"><span class="lang-cur-flag">🇩🇪</span><span class="lang-cur-name">Deutsch</span><span class="lang-pick-globe">🌐</span></button>
     <button class="lang-btn" onclick="openAudioSettings()" title="Audio-Einstellungen" aria-label="Audio-Einstellungen öffnen">🔊</button>
@@ -3791,6 +3792,7 @@ const UI_I18N = {
   lbl_points:    { de:'🪙 Punkte', en:'🪙 Points', pt:'🪙 Pontos' },
   menu_continue: { de:'Weiter lernen',      en:'Keep learning',     pt:'Continuar' },
   menu_lessons:  { de:'Lektionen',          en:'Lessons',           pt:'Lições' },
+  seo_link:      { de:'Alle Wirkstoffe A–Z (Aussprache-Seiten)', en:'All drugs A–Z (pronunciation pages)', pt:'Todos os fármacos A–Z (páginas de pronúncia)' },
   fb_title:      { de:'Feedback', en:'Feedback', pt:'Feedback' },
   fb_note:       { de:'Was fehlt dir, was nervt, welche Betonung stimmt nicht? Deine Nachricht hilft, PharmaVoice besser zu machen.', en:'What is missing, what is annoying, which stress is wrong? Your message helps make PharmaVoice better.', pt:'O que falta, o que incomoda, que acentuação está errada? A tua mensagem ajuda a melhorar o PharmaVoice.' },
   fb_btn:        { de:'✉️ Feedback senden', en:'✉️ Send feedback', pt:'✉️ Enviar feedback' },
@@ -10558,6 +10560,8 @@ window.addEventListener('popstate', function (e) {
 load();
 refreshTierUI();
 try { ProSystem.init(); } catch (e) {}
+// Die öffentlichen Aussprache-Seiten gibt es nur im Web, nicht im App-Paket
+try { if (ProSystem.isNative()) { const sl = el('seoLink'); if (sl) sl.remove(); } } catch (e) {}
 try { const hm = document.getElementById('homeMore'); if (hm) { if (localStorage.getItem('pv_home_more') === '1') hm.open = true; hm.addEventListener('toggle', () => { try { localStorage.setItem('pv_home_more', hm.open ? '1' : '0'); } catch (e) {} }); } } catch (e) {}
 try { EngpassSystem.init(); } catch (e) {}
 setTimeout(() => gameDesigner.checkForUpdate(), 1500);
@@ -10578,6 +10582,9 @@ try {
   const go = new URLSearchParams(location.search).get('go');
   if (go === 'quick' && typeof startQuickPractice === 'function') startQuickPractice();
   else if (go === 'lexikon' && typeof LexikonSystem !== 'undefined') { showScreen('Lexikon'); LexikonSystem.render(); }
+  // Link aus den öffentlichen Wirkstoff-Seiten (?w=Metformin): Wirkstoff direkt im Lexikon öffnen
+  const w = new URLSearchParams(location.search).get('w');
+  if (w && MEDS.some(m => m.name === w)) setTimeout(() => { try { showScreen('Lexikon'); LexikonSystem.render(); openLexSheet(w); } catch (e) {} }, 400);
 } catch (e) {}
 
 // Offline-Hinweis ein-/ausblenden je nach Verbindungsstatus
