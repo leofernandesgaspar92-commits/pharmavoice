@@ -8532,10 +8532,34 @@ const AudioSystem = (() => {
   // Spricht einen beliebigen Text (z.B. den Wirkstoffnamen) langsam & deutlich vor.
   // Nutzt die Sprachausgabe unabhängig vom Speech-Feedback-Schalter, da es eine
   // bewusst angeforderte Lernhilfe ist.
+  // Deutsche Wirkstoffnamen kommen als fertige Aufnahme (audio/de/<name>.mp3, Stimme „Thorsten", CC0),
+  // weil Handy-Stimmen viele Namen anders betonen, als die App sie lehrt. Fehlt die Datei oder
+  // lässt sie sich nicht abspielen, spricht wie bisher die Stimme des Geräts.
+  let _wordAudio = null, _medSet = null;
+  function _wordSlug(n) {
+    return String(n).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+      .normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+  function _ttsWord(text, lang) {
+    return TtsEngine.speak(PvI18n.tr(text), { lang: PvI18n.locale(lang), rate: 0.75, pitch: 1.0, volume: Math.max(_speechVol, 0.6) });
+  }
   function speakWord(text, lang) {
-    const l = PvI18n.locale(lang);
-    text = PvI18n.tr(text);
-    return TtsEngine.speak(text, { lang: l, rate: 0.75, pitch: 1.0, volume: Math.max(_speechVol, 0.6) });
+    if (_wordAudio) { try { _wordAudio.onerror = null; _wordAudio.pause(); } catch (e) {} _wordAudio = null; }
+    try {
+      if (!_medSet && typeof MEDS !== 'undefined') _medSet = new Set(MEDS.map(m => m.name));
+      if (PvI18n.ui() === 'de' && _medSet && _medSet.has(text) && typeof Audio !== 'undefined') {
+        const a = new Audio('audio/de/' + _wordSlug(text) + '.mp3');
+        let failed = false;
+        const fallback = () => { if (failed || _wordAudio !== a) return; failed = true; _wordAudio = null; _ttsWord(text, lang); };
+        a.volume = Math.min(1, Math.max(_speechVol, 0.6)); a.playbackRate = 0.9;
+        a.onerror = fallback;
+        _wordAudio = a;
+        try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+        const pr = a.play(); if (pr && pr.catch) pr.catch(fallback);
+        return true;
+      }
+    } catch (e) {}
+    return _ttsWord(text, lang);
   }
 
   // ── Toggles ──
