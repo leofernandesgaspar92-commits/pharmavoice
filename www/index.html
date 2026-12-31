@@ -3193,6 +3193,25 @@ const MedLocale = (() => {
   const disp = name => (applied === 'en' && PV_EN_MEDS[name]) ? PV_EN_MEDS[name].n : name;
   return { apply, disp, active: () => applied === 'en' };
 })();
+// Wirkstoffnamen in der Sprache des Nutzers (es/pt/fr/it) – Quelle: Wikidata (CC0), erzeugt mit tools/apply-wikidata-names.mjs.
+// Nur als Zusatzinfo im Lexikon und für die Suche; Silben, Betonung und Quiz bleiben beim gelernten Namen.
+const PvNames = (() => {
+  const LABEL = { es: 'Nombre en español', pt: 'Nome em português', fr: 'Nom en français', it: 'Nome in italiano' };
+  const data = {}, loading = {};
+  let cur = null;
+  function set(l) {
+    cur = LABEL[l] ? l : null;
+    if (!cur || data[cur] || loading[cur]) return;
+    const want = cur;
+    loading[want] = fetch('i18n/names/' + want + '.json')
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(d => { if (d && typeof d === 'object') data[want] = d; })
+      .catch(() => {}).then(() => { delete loading[want]; });
+  }
+  // Nur zurückgeben, wenn der Name wirklich anders lautet als der angezeigte
+  const get = name => { const v = cur && data[cur] && data[cur][name]; return (typeof v === 'string' && v.toLowerCase() !== String(name).toLowerCase()) ? v : ''; };
+  return { set, get, label: () => (cur ? LABEL[cur] : '') };
+})();
 const PvI18n = (() => {
   let ui = 'de', map = null, pats = [];
   const EDGE = /^([^\p{L}\p{N}{]*)([\s\S]*?)([^\p{L}\p{N}}).)%?]*)$/u;
@@ -3248,6 +3267,7 @@ const PvI18n = (() => {
     if (!PV_XL_DATA[l] && !['de','en','pt'].includes(l)) _load(l).then(() => { if (ui === l) set(l); });
     _compile();
     try { MedLocale.apply(l); } catch (e) {}
+    try { PvNames.set(l); } catch (e) {}
     // Arabisch: Rechts-nach-links-Layout; Spielflächen & Wirkstoffnamen bleiben LTR (per CSS)
     try { document.documentElement.dir = (info(l).rtl ? 'rtl' : 'ltr'); } catch (e) {}
     if (map) { _observe(); _walk(document.body); }
@@ -9003,7 +9023,7 @@ const LexikonSystem = (() => {
     // Suche berücksichtigt Name, Kategorie sowie Indikation & Wirkstoffklasse (z.B. "Allergie", "Blutdruck")
     const matches = (m) => {
       if (!q) return true;
-      if (m.name.toLowerCase().includes(q) || MedLocale.disp(m.name).toLowerCase().includes(q)) return true;
+      if (m.name.toLowerCase().includes(q) || MedLocale.disp(m.name).toLowerCase().includes(q) || PvNames.get(m.name).toLowerCase().includes(q)) return true;
       if ((m.category || '').toLowerCase().includes(q)) return true;
       if (catLabel(m.category).toLowerCase().includes(q)) return true;
       const info = MED_INFO[m.name];
@@ -9126,6 +9146,7 @@ function openLexSheet(name) {
   const addRow = (label, val) => { if (val && val !== '—') ih += `<div class="lsi-row"><span class="lsi-label">${label}</span><span class="lsi-text">${val}</span></div>`; };
   addRow(L('Anwendung','Use','Indicação'), info.indication ? indFor(med.name, info) : '');
   addRow(L('Wirkstoffklasse','Drug class','Classe'), info.drugClass ? classFor(info.drugClass) : '');
+  { const ln = PvNames.get(med.name); if (ln) addRow(PvNames.label(), _escHtml(ln)); }
   addRow(L('ATC-Code','ATC code','Código ATC'), info.atcCode);
   { const e = EngpassSystem.forMed(med.name);
     if (e) addRow('⚠️ ' + L('Lieferlage (AT)', 'Supply (AT)', 'Abastecimento (AT)'), `${EngpassSystem.lineFor(e)} <small>(BASG)</small>`); }
